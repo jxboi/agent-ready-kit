@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent-ready shop check</title>
+<meta name="claude:search" content="A prototype kit that scores how easily AI shopping assistants can use an online shop, with plain-language fixes, and a playground where a scripted assistant searches a demo Singapore snack shop, fills a cart and hands off to checkout. Red and white page with score bars, a tool-call log and a cart panel. Similar to an SEO audit or site checker, for AI agents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141012);--ink:light-dark(#17181a,#f3efe9);--soft:light-dark(#5b5f66,#b8b1a9);--red:#c8102e;--redink:#fff;--kaya:#f5b800;--line:light-dark(#e6e3df,#2e2a2c);--panel:light-dark(#f6f4f1,#1d191b);--ok:light-dark(#1f7a4d,#5fd39a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,system-ui,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,52px);font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);font-weight:700;margin-bottom:.6em}
+h3{font-size:18px;font-weight:700}
+a{color:inherit}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+header.band{background:var(--red);color:var(--redink);padding-bottom:0}
+header p{max-width:62ch;font-size:17px;margin:.8em 0 1.4em}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{flex:none;text-decoration:none;padding:12px 18px;border-radius:10px 10px 0 0;font-weight:600;color:var(--redink);opacity:.85}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink);opacity:1}
+nav a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--kaya);outline-offset:2px}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;cursor:pointer;font-weight:600}
+button.primary{background:var(--red);border-color:var(--red);color:#fff}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+input,select,textarea{min-height:44px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg)}
+textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,Menlo,monospace}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.note{font-size:14px;color:var(--soft)}
+section[hidden]{display:none}
+/* check */
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(20px,4vw,48px);margin-top:24px}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+.score{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.big{font:800 clamp(72px,11vw,128px)/1 Archivo,sans-serif;letter-spacing:-.03em}
+.grade{display:inline-block;padding:6px 14px;border-radius:99px;font-weight:700;background:var(--kaya);color:#17181a}
+.cmp{margin-top:20px}
+.cmp div{display:grid;grid-template-columns:9em minmax(0,1fr) 3em;gap:10px;align-items:center;margin:8px 0;font-size:14px}
+.track{height:14px;background:var(--panel);border-radius:99px;overflow:hidden}
+.fill{height:100%;background:var(--red);border-radius:99px}
+.fill.k{background:var(--kaya)}
+.check{border-top:1px solid var(--line);padding:14px 0}
+.check .top{display:grid;grid-template-columns:minmax(0,1fr) 4em;gap:12px;align-items:center}
+.check .pts{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.check ul{margin:8px 0 0;padding-left:18px;color:var(--soft);font-size:15px}
+.fixes{background:var(--panel);border-radius:14px;padding:20px;margin-top:24px}
+.fixes ol{margin:10px 0 0;padding-left:22px}.fixes li{margin:8px 0}
+.gain{font-weight:700;color:var(--red)}
+details{margin-top:18px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.paste{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:10px}
+.paste label{font-size:14px;font-weight:600}
+/* agent */
+.agent{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:20px}
+@media(max-width:900px){.agent{grid-template-columns:minmax(0,1fr)}}
+.ask{display:flex;gap:10px;flex-wrap:wrap}.ask input{flex:1 1 240px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.chips button{min-height:36px;font-weight:500;font-size:14px;border-color:var(--line)}
+.say{background:var(--panel);border-radius:14px;padding:14px 16px;margin:14px 0}
+.prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.prod{border:1.5px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.prod b{font-size:15px}.prod .meta{font-size:13px;color:var(--soft)}
+.prod .price{font:700 20px Archivo,sans-serif}
+.prod button{margin-top:auto;min-height:40px}
+.cart{border:2px solid var(--ink);border-radius:14px;padding:16px}
+.cart table{width:100%;border-collapse:collapse;font-size:15px}.cart td{padding:6px 0;border-bottom:1px solid var(--line)}.cart td:last-child{text-align:right}
+.handoff{margin-top:14px;background:var(--kaya);color:#17181a;border-radius:12px;padding:14px}
+.handoff code{font-size:13px}
+.log{margin-top:20px}
+.log pre{background:#17181a;color:#e8e3dc;border-radius:12px;padding:12px;font-size:12.5px;line-height:1.45;max-height:340px;margin:0}
+.log .call{color:#f5b800}
+.warn{color:var(--bad);font-size:14px}
+/* run */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;margin-top:12px}
+.step{background:var(--panel);border-radius:14px;padding:18px}
+.step pre{background:#17181a;color:#e8e3dc;border-radius:10px;padding:12px;font-size:13px;margin:10px 0 0}
+.copy{min-height:36px;font-size:14px;margin-top:8px}
+.fit{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:12px}
+.fit div{border-top:3px solid var(--red);padding-top:10px}
+footer.band{border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
+@media(prefers-reduced-motion:no-preference){.fill{transition:width .5s ease}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>Is your shop ready for AI shoppers?</h1>
+  <p>A free check that scores how easily assistants like ChatGPT, Claude and Perplexity can find, compare and buy from a shop, with fixes in plain words. Plus a sample adapter that lets an agent search, fill a cart and hand the shopper to your normal checkout.</p>
+  <nav class="scroll" aria-label="Sections">
+    <a href="#check" data-v="check">Readiness check</a>
+    <a href="#agent" data-v="agent">Try the agent adapter</a>
+    <a href="#run" data-v="run">Run it on your shop</a>
+  </nav>
+</div></header>
+
+<main>
+<section id="v-check" class="band"><div class="wrap">
+  <div class="row" role="group" aria-label="Shop to check">
+    <button id="p-before" data-p="before">Demo shop, before the kit</button>
+    <button id="p-after" data-p="after">Same shop, with the kit</button>
+    <button id="p-own" data-p="own">Paste your own files</button>
+  </div>
+  <p class="note">Lepak Pantry is a made-up Singapore snack shop used as demo data. Its pages were fetched and scored by the same code that checks a live URL.</p>
+  <div id="own" hidden>
+    <p>This page can't fetch other websites, so paste what you have (any field can stay empty). To check a live URL, use the command on <a href="#run">Run it on your shop</a>.</p>
+    <div class="paste">
+      <div><label for="f-robots">robots.txt</label><textarea id="f-robots" placeholder="User-agent: *&#10;Disallow: /cart"></textarea></div>
+      <div><label for="f-llms">llms.txt</label><textarea id="f-llms"></textarea></div>
+      <div><label for="f-sitemap">sitemap.xml</label><textarea id="f-sitemap"></textarea></div>
+      <div><label for="f-product">Product page HTML (view source)</label><textarea id="f-product"></textarea></div>
+      <div><label for="f-home">Homepage HTML</label><textarea id="f-home"></textarea></div>
+      <div><label for="f-feed">Product feed (JSON, e.g. /products.json)</label><textarea id="f-feed"></textarea></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="primary" id="score-own">Score these files</button></div>
+  </div>
+  <div class="cols">
+    <div>
+      <div class="score"><span class="big" id="s-num">0</span><span class="note">/ 100</span></div>
+      <span class="grade" id="s-grade"></span>
+      <p id="s-plat" class="note"></p>
+      <div class="cmp" id="cmp" aria-label="Score comparison"></div>
+      <div class="fixes"><h3>Fix these first</h3><ol id="fixes"></ol></div>
+    </div>
+    <div id="checks" aria-live="polite"></div>
+  </div>
+</div></section>
+
+<section id="v-agent" class="band" hidden><div class="wrap">
+  <h2>Shop Lepak Pantry the way an assistant would</h2>
+  <p class="note">A scripted stand-in for an AI assistant, so you can see each tool call the adapter answers. A real assistant connects to the same eight tools over MCP or plain web requests.</p>
+  <div class="agent">
+    <div>
+      <form class="ask" id="askf"><input id="ask" aria-label="What is the shopper looking for?" placeholder="halal CNY gifts under $30" value="halal CNY gifts under $30"><button class="primary" type="submit">Ask</button></form>
+      <div class="chips" id="chips"></div>
+      <div class="say" id="say"></div>
+      <div class="prods" id="prods"></div>
+    </div>
+    <div>
+      <div class="cart"><h3>Cart</h3><div id="cart"><p class="note">Empty. Add something from the results.</p></div>
+        <div class="row" style="margin-top:12px"><label for="deliv" class="note">Delivery</label>
+          <select id="deliv"><option value="standard">Standard, 2-4 days</option><option value="next-day">Next day</option><option value="collect">Self-collect</option></select>
+          <button class="primary" id="handoff">Hand off to checkout</button></div>
+        <div id="ho"></div>
+      </div>
+      <div class="log"><div class="row" style="justify-content:space-between"><h3>Tool calls</h3><button class="copy" id="clear">Clear</button></div><pre id="log" aria-live="polite"></pre></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="v-run" class="band" hidden><div class="wrap">
+  <h2>Run it on your own shop</h2>
+  <p>The kit is plain Node.js 18+ with no packages to install. It reads public pages only, one request at a time, and never places orders.</p>
+  <div class="steps">
+    <div class="step"><h3>Check a live shop</h3><p class="note">About 14 GET requests: homepage, robots.txt, llms.txt, sitemap, one product page, a product feed and agent discovery files.</p><pre id="c1">node checker/cli.js https://yourshop.sg
+node checker/cli.js https://yourshop.sg --json</pre><button class="copy" data-c="c1">Copy</button></div>
+    <div class="step"><h3>Start the demo shop</h3><p class="note">Storefront with the kit on port 8080, the before version on 8081. Then check both.</p><pre id="c2">node adapter/server.js
+node adapter/server.js --before
+node checker/cli.js http://localhost:8080</pre><button class="copy" data-c="c2">Copy</button></div>
+    <div class="step"><h3>Connect an agent</h3><p class="note">Remote MCP at /mcp, or this local config for a desktop assistant.</p><pre id="c3">{ "mcpServers": { "lepak-pantry": {
+  "command": "node",
+  "args": ["/path/to/kit/adapter/mcp-stdio.js"] } } }</pre><button class="copy" data-c="c3">Copy</button></div>
+  </div>
+  <h2 style="margin-top:40px">What the score looks at</h2>
+  <div class="fit" id="fit"></div>
+  <h2 style="margin-top:40px">How it sits beside an existing shop</h2>
+  <div class="fit">
+    <div><h3>Reads, never replaces</h3><p>The adapter reads the catalogue from the shop's own platform. On Shopify that's the products feed, on WooCommerce the Store API. Stock and prices stay where they are.</p></div>
+    <div><h3>Checkout stays the shop's</h3><p>The agent ends with a link. On Shopify a cart permalink, on WooCommerce an add-to-cart link. The shopper pays with PayNow or card on the usual checkout, and order emails don't change.</p></div>
+    <div><h3>Small to big</h3><p>Free check, then one-click fixes (llms.txt, product data, robots rules), then a hosted adapter. Shops that pass could later be listed on an agent-first marketplace.</p></div>
+  </div>
+</div></section>
+</main>
+<footer class="band"><div class="wrap">Prototype. Lepak Pantry and its products are demo data, not a real business. Discovery formats for agents (AI catalog, MCP server cards, Google's Universal Commerce Protocol) are new and still changing, so that part of the score carries only 10 points.</div></footer>
+
+<script>/*__CHECKER__*/</script>
+<script>/*__ADAPTER__*/</script>
+<script>
+{
+const DATA = /*__DATA__*/;
+const FIX = /*__FIXTURES__*/;
+const $ = (i) => document.getElementById(i);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ---- views ----
+const views = ["check", "agent", "run"];
+function show() {
+  const v = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : "check";
+  views.forEach((x) => { $("v-" + x).hidden = x !== v; });
+  document.querySelectorAll("nav a").forEach((a) => a.dataset.v === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+}
+addEventListener("hashchange", show);
+
+// ---- readiness check ----
+const RS = ReadinessCheck;
+const scores = { before: RS.score(FIX.before), after: RS.score(FIX.after) };
+function render(r, label) {
+  $("s-num").textContent = r.score;
+  $("s-grade").textContent = r.grade;
+  $("s-plat").textContent = label;
+  const rows = [["Before the kit", scores.before.score, ""], ["With the kit", scores.after.score, "k"]];
+  if (label.startsWith("Your")) rows.push(["Your files", r.score, ""]);
+  $("cmp").innerHTML = rows.map(([n, s, k]) => `<div><span>${esc(n)}</span><span class="track"><span class="fill ${k}" style="display:block;width:${s}%"></span></span><b>${s}</b></div>`).join("");
+  $("fixes").innerHTML = r.topFixes.length ? r.topFixes.map((f) => `<li><span class="gain">+${f.gain}</span> ${esc(f.text)}</li>`).join("") : "<li>Nothing major. Re-check after big theme or app changes.</li>";
+  $("checks").innerHTML = r.checks.map((c) => `<div class="check"><div class="top"><div><h3>${esc(c.title)}</h3><div class="track" style="margin-top:8px"><span class="fill ${c.points === c.max ? "k" : ""}" style="display:block;width:${(c.points / c.max) * 100}%"></span></div></div><span class="pts">${c.points}/${c.max}</span></div><ul>${c.found.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("");
+}
+function preset(p) {
+  ["before", "after", "own"].forEach((x) => $("p-" + x).setAttribute("aria-pressed", x === p));
+  $("own").hidden = p !== "own";
+  if (p === "before") render(scores.before, "Lepak Pantry before the kit: a typical small shop setup.");
+  if (p === "after") render(scores.after, "Lepak Pantry with the kit attached. Same shop, same platform.");
+  if (p === "own") scoreOwn();
+}
+function scoreOwn() {
+  const v = (i) => $(i).value.trim() || null;
+  const feed = v("f-feed");
+  const r = RS.score({ robots: v("f-robots"), llms: v("f-llms"), sitemap: v("f-sitemap"), productPage: v("f-product"), homepage: v("f-home"), feed: feed ? { kind: "pasted feed", body: feed } : null, wellKnown: {} });
+  render(r, "Your pasted files. Agent connection files can't be pasted here, so that part scores 0; the live check looks for them.");
+}
+document.querySelectorAll("[data-p]").forEach((b) => b.addEventListener("click", () => preset(b.dataset.p)));
+$("score-own").addEventListener("click", scoreOwn);
+
+// ---- agent playground ----
+const A = AgentAdapter.createAdapter({ ...DATA, baseUrl: "https://lepak-pantry.example" });
+let cartId = null;
+const logEl = $("log");
+function call(name, args) {
+  let out, err;
+  try { out = A.callTool(name, args); } catch (e) { err = e.message; }
+  const line = document.createElement("div");
+  line.innerHTML = `<span class="call">→ ${esc(name)}(${esc(JSON.stringify(args))})</span>\n${esc(err ? "error: " + err : JSON.stringify(out, null, 1).slice(0, 900))}\n`;
+  logEl.prepend(line);
+  if (err) throw new Error(err);
+  return out;
+}
+function parse(q) {
+  const s = q.toLowerCase(); const a = { query: q, in_stock_only: true, limit: 8 };
+  const m = s.match(/(?:under|below|less than|max|<)\s*(?:s?\$|sgd)?\s*(\d+(?:\.\d+)?)/); if (m) { a.max_price = Number(m[1]); a.query = q.replace(m[0], " "); }
+  if (/\bhalal\b/.test(s)) { a.halal_only = true; a.query = a.query.replace(/halal/i, " "); }
+  a.query = a.query.trim(); return a;
+}
+function ask(q) {
+  const args = parse(q);
+  let r; try { r = call("search_products", args); } catch (e) { return; }
+  const bits = [args.halal_only && "halal", args.max_price && `under S$${args.max_price}`].filter(Boolean).join(", ");
+  $("say").textContent = r.count ? `Found ${r.count} in stock${bits ? " (" + bits + ")" : ""}. Showing ${r.results.length}. Tap one to add it.` : `Nothing matched "${q}". Try "kaya", "kopi gift" or "spicy".`;
+  $("prods").innerHTML = r.results.map((p) => `<div class="prod"><b>${esc(p.name)}</b><span class="meta">${esc(p.category)}${p.halal === true ? " · halal" : p.halal === false ? " · contains pork" : ""} · ${esc(p.product_id)}</span><span class="price">S$${p.price_sgd.toFixed(2)}</span><button data-add="${esc(p.product_id)}">Add to cart</button></div>`).join("");
+}
+function drawCart(c) {
+  $("ho").innerHTML = "";
+  if (!c || !c.items.length) { $("cart").innerHTML = '<p class="note">Empty. Add something from the results.</p>'; return; }
+  $("cart").innerHTML = `<table>${c.items.map((i) => `<tr><td>${i.quantity} × ${esc(i.name)} <button class="copy" data-rm="${esc(i.product_id)}" aria-label="Remove one ${esc(i.name)}">−</button></td><td>S$${i.line_total_sgd.toFixed(2)}</td></tr>`).join("")}<tr><td>${esc(c.delivery.method)}</td><td>S$${c.delivery.fee_sgd.toFixed(2)}</td></tr><tr><td><b>Total</b> <span class="note">${esc(c.gst_note)}</span></td><td><b>S$${c.total_sgd.toFixed(2)}</b></td></tr></table>${c.warnings.map((w) => `<p class="warn">${esc(w)}</p>`).join("")}`;
+}
+$("prods").addEventListener("click", (e) => {
+  const id = e.target.dataset?.add; if (!id) return;
+  try { const c = call("add_to_cart", cartId ? { cart_id: cartId, product_id: id, quantity: 1 } : { product_id: id, quantity: 1 }); cartId = c.cart_id; drawCart(call("view_cart", { cart_id: cartId, delivery: $("deliv").value })); }
+  catch (err) { $("say").textContent = err.message; }
+});
+$("cart").addEventListener("click", (e) => {
+  const id = e.target.dataset?.rm; if (!id) return;
+  const c = A.callTool("view_cart", { cart_id: cartId }); const it = c.items.find((i) => i.product_id === id);
+  call("update_cart_item", { cart_id: cartId, product_id: id, quantity: it.quantity - 1 });
+  drawCart(call("view_cart", { cart_id: cartId, delivery: $("deliv").value }));
+});
+$("deliv").addEventListener("change", () => cartId && drawCart(call("view_cart", { cart_id: cartId, delivery: $("deliv").value })));
+$("handoff").addEventListener("click", () => {
+  if (!cartId) { $("ho").innerHTML = '<p class="warn">Add something first.</p>'; return; }
+  let h; try { h = call("checkout_handoff", { cart_id: cartId, delivery: $("deliv").value }); } catch (e) { $("ho").innerHTML = `<p class="warn">${esc(e.message)}</p>`; return; }
+  drawCart(h);
+  $("ho").innerHTML = `<div class="handoff"><b>Link for the shopper</b><br><code>${esc(h.checkout_url)}</code><p style="margin:.6em 0 0">${esc(h.next_step)}</p><p class="note" style="color:#3a3426;margin:.4em 0 0">${esc(h.platform_note)}</p></div>`;
+});
+$("askf").addEventListener("submit", (e) => { e.preventDefault(); ask($("ask").value); });
+const EX = ["halal CNY gifts under $30", "something with kaya", "kopi gift set", "spicy sambal", "corporate hamper", "durian"];
+$("chips").innerHTML = EX.map((x) => `<button type="button" data-q="${esc(x)}">${esc(x)}</button>`).join("");
+$("chips").addEventListener("click", (e) => { const q = e.target.dataset?.q; if (q) { $("ask").value = q; ask(q); } });
+$("clear").addEventListener("click", () => { logEl.textContent = ""; });
+
+// ---- run tab ----
+const FIT = [["Assistants allowed in", 15, "robots.txt doesn't block assistants that shop for a person, or AI search."], ["Sitemap", 10, "Every product page listed, with update dates."], ["llms.txt", 10, "A plain guide to what you sell, delivery, returns, payment."], ["Product data", 25, "schema.org Product on each page: price, SGD, stock, SKU or barcode."], ["Catalogue feed", 15, "The whole range in one public feed."], ["Path to buy", 15, "Plain add-to-cart, S$ prices, delivery and returns linked, payment methods stated."], ["Agent connection", 10, "AI catalog, MCP server card, UCP profile or OpenAPI."]];
+$("fit").innerHTML = FIT.map(([t, n, d]) => `<div><h3>${esc(t)} <span class="gain">${n}</span></h3><p class="note">${esc(d)}</p></div>`).join("");
+document.querySelectorAll("[data-c]").forEach((b) => b.addEventListener("click", async () => { try { await navigator.clipboard.writeText($(b.dataset.c).textContent); b.textContent = "Copied"; } catch (e) { b.textContent = "Select and copy"; } }));
+
+show(); preset("before"); ask($("ask").value);
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('textarea,#ask').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
